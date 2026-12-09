@@ -31,7 +31,7 @@ User-Interface → Business Logic → Datenbank.
   ```bash
   python -m streamlit run src/mockup_ui.py
   ```
-- Anwendung starten:
+- Anwendung starten: -> `src/main.py` ist der Einstiegspunkt der späteren Anwendung und wird in Case Study II ausgebaut.
   ```bash
   python -m streamlit run src/main.py
   ```
