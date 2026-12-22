@@ -1,108 +1,86 @@
-import os
+import math
+from collections import defaultdict
+from datetime import datetime, date, timedelta
 
-from tinydb import TinyDB, Query
-from serializer import serializer
+from serializable import Serializable
 
 
-class Device():
-    # Class variable that is shared between all instances of the class
-    db_connector = TinyDB(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database.json'), storage=serializer).table('devices')
+class Device(Serializable):
+    table_name = "devices"
 
-    # Constructor
-    def __init__(self, device_name : str, managed_by_user_id : str):
-        self.device_name = device_name
-        # The user id of the user that manages the device
-        # We don't store the user object itself, but only the id (as a key)
-        self.managed_by_user_id = managed_by_user_id
-        self.is_active = True
-        
-    # String representation of the class
-    def __str__(self):
-        return f'Device (Object) {self.device_name} ({self.managed_by_user_id})'
+    def __init__(self, id: int, name: str, responsible_person: str, end_of_life: date,
+                 first_maintenance: date, maintenance_interval: int, maintenance_cost: float):
+        super().__init__(id)
+        self.name = name
+        self.responsible_person = responsible_person  # nur die id (E-Mail) des Nutzers
+        self.end_of_life = end_of_life
+        self.first_maintenance = first_maintenance
+        self.next_maintenance = None  # nur gesetzt, wenn der Administrator den Termin ändert
+        self.maintenance_interval = maintenance_interval
+        self.maintenance_cost = maintenance_cost
+        self.__creation_date = datetime.now()
+        self.__last_update = datetime.now()
 
-    # String representation of the class
-    def __repr__(self):
-        return self.__str__()
-    
     def store_data(self):
-        print("Storing data...")
-        # Check if the device already exists in the database
-        DeviceQuery = Query()
-        result = self.db_connector.search(DeviceQuery.device_name == self.device_name)
-        if result:
-            # Update the existing record with the current instance's data
-            result = self.db_connector.update(self.__dict__, doc_ids=[result[0].doc_id])
-            print("Data updated.")
-        else:
-            # If the device doesn't exist, insert a new record
-            self.db_connector.insert(self.__dict__)
-            print("Data inserted.")
-    
-    def delete(self):
-        print("Deleting data...")
-        # Check if the device exists in the database
-        DeviceQuery = Query()
-        result = self.db_connector.search(DeviceQuery.device_name == self.device_name)
-        if result:
-            # Delete the record from the database
-            self.db_connector.remove(doc_ids=[result[0].doc_id])
-            print("Data deleted.")
-        else:
-            print("Data not found.")
+        if self.maintenance_interval <= 0:
+            raise ValueError("Das Wartungsintervall muss größer als 0 sein.")
+        if self.end_of_life < self.first_maintenance:
+            raise ValueError("End of Life darf nicht vor der ersten Wartung liegen.")
+        if self.next_maintenance is not None and self.next_maintenance > self.end_of_life:
+            raise ValueError("Die Wartung darf nicht nach End of Life liegen.")
+        self.__last_update = datetime.now()
+        super().store_data()
 
-    def set_managed_by_user_id(self, managed_by_user_id: str):
-        """Expects `managed_by_user_id` to be a valid user id that exists in the database."""
-        self.managed_by_user_id = managed_by_user_id
+    def to_dict(self) -> dict:
+        return {"id": self.id, "name": self.name, "responsible_person": self.responsible_person,
+                "end_of_life": self.end_of_life, "first_maintenance": self.first_maintenance,
+                "next_maintenance": self.next_maintenance, "maintenance_interval": self.maintenance_interval,
+                "maintenance_cost": self.maintenance_cost, "creation_date": self.__creation_date,
+                "last_update": self.__last_update}
 
-    # Class method that can be called without an instance of the class to construct an instance of the class
     @classmethod
-    def find_by_attribute(cls, by_attribute: str, attribute_value: str, num_to_return=1):
-        # Load data from the database and create an instance of the Device class
-        DeviceQuery = Query()
-        result = cls.db_connector.search(DeviceQuery[by_attribute] == attribute_value)
+    def from_dict(cls, data: dict):
+        device = cls(data["id"], data["name"], data["responsible_person"], data["end_of_life"],
+                     data["first_maintenance"], data["maintenance_interval"], data["maintenance_cost"])
+        device.next_maintenance = data["next_maintenance"]
+        device.__creation_date = data["creation_date"]
+        device.__last_update = data["last_update"]
+        return device
 
-        if result:
-            data = result[:num_to_return]
-            device_results = [cls(d['device_name'], d['managed_by_user_id']) for d in data]
-            return device_results if num_to_return > 1 else device_results[0]
+
+class MaintenanceService:
+
+    @staticmethod
+    def calculate_next_maintenance(device: Device, today: date):
+        """Nächster Wartungstermin oder None, wenn er nach End of Life liegt"""
+        # Hat der Administrator einen Termin gesetzt, wird ab diesem weitergerechnet
+        start = device.next_maintenance if device.next_maintenance is not None else device.first_maintenance
+        if start >= today:
+            next_date = start
         else:
+            # Termin = start + k * Intervall, gesucht ist das kleinste k mit Termin >= heute
+            k = math.ceil((today - start).days / device.maintenance_interval)
+            next_date = start + timedelta(days=k * device.maintenance_interval)
+        if next_date > device.end_of_life:
             return None
+        return next_date
 
-    @classmethod
-    def find_all(cls) -> list:
-        # Load all data from the database and create instances of the Device class
-        devices = []
-        for device_data in Device.db_connector.all():
-            devices.append(Device(device_data['device_name'], device_data['managed_by_user_id']))
-        return devices
+    @staticmethod
+    def get_next_maintenances(today: date) -> list:
+        result = []
+        for device in Device.find_all():
+            next_date = MaintenanceService.calculate_next_maintenance(device, today)
+            if next_date is not None:
+                result.append({"Gerät": device.name, "Nächste Wartung": next_date,
+                               "Kosten (€)": device.maintenance_cost})
+        result.sort(key=lambda row: row["Nächste Wartung"])
+        return result
 
-
-
-    
-
-if __name__ == "__main__":
-    # Create a device
-    device1 = Device("Device1", "one@mci.edu")
-    device2 = Device("Device2", "two@mci.edu") 
-    device3 = Device("Device3", "two@mci.edu") 
-    device4 = Device("Device4", "two@mci.edu") 
-    device1.store_data()
-    device2.store_data()
-    device3.store_data()
-    device4.store_data()
-    device5 = Device("Device3", "four@mci.edu") 
-    device5.store_data()
-
-    #loaded_device = Device.find_by_attribute("device_name", "Device2")
-    loaded_device = Device.find_by_attribute("managed_by_user_id", "two@mci.edu")
-    if loaded_device:
-        print(f"Loaded Device: {loaded_device}")
-    else:
-        print("Device not found.")
-
-    devices = Device.find_all()
-    print("All devices:")
-    for device in devices:
-        print(device)
-
-    
+    @staticmethod
+    def get_costs_per_quarter(today: date) -> list:
+        # Kosten der nächsten Wartung jedes Geräts nach Quartal zusammenzählen
+        costs = defaultdict(float)
+        for row in MaintenanceService.get_next_maintenances(today):
+            day = row["Nächste Wartung"]
+            costs[f"Q{(day.month - 1) // 3 + 1} {day.year}"] += row["Kosten (€)"]
+        return [{"Quartal": quarter, "Kosten (€)": cost} for quarter, cost in costs.items()]
