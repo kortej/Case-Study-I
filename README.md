@@ -1,4 +1,6 @@
-# Case Study I 
+# Case Study II - Geräte Verwaltung
+
+**Team:** Julius Korte, Jan Horsthemke
 
 Webanwendung zur Verwaltung von Nutzern, Geräten
 (z. B. Laser-Cutter, 3D-Drucker), Reservierungen und Wartungen.
@@ -25,35 +27,52 @@ User-Interface → Business Logic → Datenbank.
    pip install -r requirements.txt
    ```
 
+## Architektur
+
+1. **User-Interface (`src/main.py`):** Streamlit-Oberfläche für Geräte, Nutzer, Reservierungen und Wartung.
+2. **Business Logic (`src/serializable.py`, `src/users.py`, `src/devices.py`, `src/reservations.py`):** Fachklassen, Validierung, Konfliktprüfung, FIFO-Warteschlange, Berechnung von Wartungsterminen und Wartungskosten.
+3. **Datenbank (`src/database_connector.py`, `src/database.json`):** `DatabaseConnector` als Singleton mit TinyDB und Datums-/Zeit-Serialisierung (`TinyDate`, `TinyDateTime`).
+
+## UML-Klassendiagramm
+
+![UML-Klassendiagramm](docs/uml_klassendiagramm.png)
+
 ## Verwendung
 
-- UI-Mockup starten:
+- Anwendung starten:
+  ```bash
+  python -m streamlit run src/main.py
+  ```
+- UI-Mockup starten (Stand Case Study I):
   ```bash
   python -m streamlit run src/mockup_ui.py
   ```
-- Anwendung starten: -> `src/main.py` ist der Einstiegspunkt der späteren Anwendung und wird in Case Study II ausgebaut.
+- Unit-Tests ausführen:
   ```bash
-  python -m streamlit run src/main.py
+  python -m unittest tests/test_case_study.py
   ```
 - Die Oberfläche öffnet sich unter http://localhost:8501
 - Änderungen im Code werden nach dem Speichern übernommen, ein Neustart ist nicht nötig.
 
 ## Projektstruktur
 
-```
+```text
 src/
-  main.py          # Einstiegspunkt der Anwendung
-  mockup_ui.py     # UI-Mockup (Abgabe I)
-  ui_device.py     # UI: Geräte-Verwaltung
-  devices.py       # Business Logic: Klasse Device
-  users.py         # Business Logic: Klasse User
-  queries.py       # Datenbankabfragen
-  database.json    # TinyDB-Datenbank
-docs/              # Screenshots
-requirements.txt   # Abhängigkeiten
+  main.py                # Einstiegspunkt & UI (Streamlit)
+  database_connector.py  # Singleton-Verbindung zu TinyDB inkl. Serializer
+  serializable.py        # Abstrakte Basisklasse Serializable
+  devices.py             # Business Logic: Device, MaintenanceService
+  users.py               # Business Logic: User
+  reservations.py        # Business Logic: Reservation, ReservationService
+  database.json          # TinyDB-Datenbank
+  mockup_ui.py           # UI-Mockup (Abgabe I)
+tests/
+  test_case_study.py     # Unit-Tests
+docs/                    # UML-Klassendiagramm & Screenshots
+requirements.txt         # Abhängigkeiten
 ```
 
-## UI-Mockup
+## UI-Mockup *(Abgabe I)*
 
 Das Mockup bildet die Use Cases Nutzer-Verwaltung, Geräte-Verwaltung, Reservierungs-System und
 Wartungs-Management ab. Navigiert wird über die Sidebar. Alle Daten sind Platzhalter im
