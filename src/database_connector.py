@@ -21,7 +21,7 @@ class DatabaseConnector:
             cls.__instance = super().__new__(cls)
             # Pfad relativ zu dieser Datei, damit es egal ist, von wo das Programm gestartet wird
             path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database.json')
-            cls.__instance.db = TinyDB(path, storage=serializer)
+            cls.__instance.db = TinyDB(path, storage=serializer, encoding="utf-8")
         return cls.__instance
 
     def get_table(self, table_name: str):
