@@ -1,0 +1,7 @@
+- Ist eine kleinigkeit, aber kann in größeren Projekten zu Problemen führen, `Device.store_data()` prüft nicht mehr, ob ein Benutzer hinterlegt ist. Dies führt bei der jetzigen Implementierung zu keinem Problem, da das DropDown es nicht ermöglicht, dass es leer bleibt. Bei einer änderung im UI würde das aber zu inkonsistenten Daten führen. Somit ist bei der jetzigen Implementierung ein gewisses Maß an Logik in das UI Ausgelagtert. 
+- Grundsätzlich deutliche Unterscheidung zwischen den 3-Schichten.
+- Mit `serializable.py` ist Vererbung deutlich genutzt.
+- Erste Anzeichen von Ordnerstruktur sind deutlich. Die 3-Schichten als eigene Ordner/Pakete führen zu einer übersichtlicheren Struktur. Dann auch die Datenbank nicht in `src` speichern, sondern in `data`.
+- Weitere Aufteilung der UI in eigene Skripte führt zu klarerer Struktur.
+- Singleton und Vererbung verwendet, gut!
+- Keinerlei Prüfung auf Validität der E-Mail Adresse. Nutzen sie für solche Dinge RegEx
